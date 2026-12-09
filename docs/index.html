@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e13">
+  <meta name="description" content="Guia do Harness Pocket Kit. Instale o kit com npm e conheça as skills para configurar workspaces, iniciar projetos e planejar features com agentes de código.">
+  <title>Harness Pocket Kit — Wiki</title>
+  <link rel="stylesheet" href="assets/wiki.css">
+  <script src="assets/wiki.js" defer></script>
+</head>
+<body id="inicio">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">&gt;_</span> Harness Pocket Kit</a>
+      <nav aria-label="Principal">
+        <a href="#instalacao">Instalação</a>
+        <a href="#sobre">Sobre</a>
+        <a href="#skills">Skills</a>
+      </nav>
+      <a class="repo-link" href="https://github.com/LucasVidigal98/harness-pocket-kit">GitHub</a>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero" aria-labelledby="titulo">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="section-label">Wiki do projeto</p>
+          <h1 id="titulo">Harness<br><span>Pocket Kit</span></h1>
+          <p class="hero-description">Skills reutilizáveis para iniciar e evoluir projetos com agentes de código.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#instalacao">Instalar com npm</a>
+            <a class="button button-secondary" href="#skills">Explorar skills</a>
+          </div>
+        </div>
+        <figure class="mascot">
+          <div class="mascot-art">
+            <img src="assets/pochete.png" width="1254" height="1254" alt="Capivara com uma bolsa de ferramentas laranja e um caderno turquesa">
+          </div>
+          <figcaption><strong>Pochete</strong> <span aria-hidden="true">·</span> mascote do Harness</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section section-install" id="instalacao" aria-labelledby="instalacao-titulo">
+      <div class="container">
+        <div class="install-intro">
+          <div>
+            <p class="section-label">Primeiros passos</p>
+            <h2 id="instalacao-titulo">Instalação com npm</h2>
+          </div>
+          <p>Use Node.js 20 ou superior com npm. Gere um pacote <code>.tgz</code> a partir do código-fonte e execute o instalador na raiz Git do monorepo.</p>
+        </div>
+        <div class="terminal">
+          <div class="terminal-header"><span class="terminal-dots" aria-hidden="true"></span><span>terminal · pacote local</span></div>
+          <div class="terminal-body">
+            <p>1. No repositório do kit, gere o pacote.</p>
+            <div class="command"><pre><code>npm pack</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando npm pack">Copiar</button></div>
+            <p>2. Copie o <code>.tgz</code> gerado para a raiz Git do seu projeto. O exemplo usa a versão 1.0.0.</p>
+            <div class="command"><pre><code>npm exec --yes --package=./harness-pocket-kit-1.0.0.tgz -- harness-pocket-kit install</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando de instalação local">Copiar</button></div>
+          </div>
+        </div>
+        <p class="follow-up">A instalação cria <code>harness/</code>, registra a versão instalada e preserva os pontos de entrada existentes. Depois, peça ao agente <q>Configure o harness para este workspace.</q></p>
+        <details class="install-extra">
+          <summary>Como usar o registro público do npm?</summary>
+          <div class="details-body">
+            <p>Quando houver uma versão disponível no registro público, execute este comando na raiz Git do monorepo.</p>
+            <div class="command"><pre><code>npx harness-pocket-kit@latest install</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando npx">Copiar</button></div>
+            <p>Consulte a versão instalada com <code>npx harness-pocket-kit@latest status</code> e visualize uma atualização com <code>npx harness-pocket-kit@latest update --dry-run</code>.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="section section-about" id="sobre" aria-labelledby="sobre-titulo">
+      <div class="container about-grid">
+        <div>
+          <p class="section-label">Visão geral</p>
+          <h2 id="sobre-titulo">Um lugar para orientar o workspace</h2>
+          <p>O Harness Pocket Kit reúne skills e orientações para projetos pessoais e equipes pequenas. Ele mantém o contexto de Codex, Cursor e Claude em uma pasta compartilhada no monorepo, para que as orientações acompanhem mudanças de arquitetura, regras de negócio e decisões do projeto.</p>
+          <p>Registre explicitamente cada componente de código. Por exemplo, execute <code>node harness/scripts/harness.mjs add apps/web</code> na raiz Git para registrar <code>apps/web</code>. Use <code>node harness/scripts/harness.mjs check</code> para validar a estrutura.</p>
+          <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/docs/specs/workspace-harness/spec.md">Ler a especificação do workspace</a>
+        </div>
+        <div class="workspace-layout">
+          <h3>Estrutura após a configuração</h3>
+          <ul class="file-tree">
+            <li><strong>monorepo/</strong>
+              <ul>
+                <li><strong>harness/</strong>
+                  <ul>
+                    <li><code>inventory.json</code><span>Componentes registrados</span></li>
+                    <li><code>.agents/skills/</code><span>Skills compartilhadas</span></li>
+                    <li><code>base/guidance.md</code><span>Orientação oficial</span></li>
+                    <li><code>common/</code><span>Orientações gerais</span></li>
+                    <li><code>projects/</code><span>Documentos de cada componente</span></li>
+                  </ul>
+                </li>
+                <li><strong>apps/web/</strong><span>Componente de código</span></li>
+              </ul>
+            </li>
+          </ul>
+          <p>Na raiz Git, <code>AGENTS.md</code>, <code>CLAUDE.md</code> e <code>.cursor/rules/harness.mdc</code> encaminham os agentes para as orientações em <code>harness/</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-skills" id="skills" aria-labelledby="skills-titulo">
+      <div class="container">
+        <p class="section-label">Guia de uso</p>
+        <h2 id="skills-titulo">Catálogo de skills</h2>
+        <p class="section-description">Cada skill é um guia que o agente consulta para executar uma tarefa. Escolha a que combina com o seu momento e veja o que pedir.</p>
+
+        <div class="skill-group">
+          <h3>Configuração e início de projetos</h3>
+          <div class="skill-grid">
+            <article class="skill-card">
+              <h4>Configure o workspace</h4>
+              <code class="skill-name">configure-workspace-harness</code>
+              <p>Orienta a configuração do Harness, das regras compartilhadas e da documentação específica de cada projeto.</p>
+              <p class="skill-example"><q>Configure o harness para este workspace.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/configure-workspace-harness/SKILL.md" aria-label="Ler configure-workspace-harness no GitHub">Ler SKILL.md</a>
+            </article>
+            <article class="skill-card">
+              <h4>Inicie um projeto</h4>
+              <code class="skill-name">bootstrap-workspace-project</code>
+              <p>Registra uma aplicação nova no workspace, escolhe a skill da stack e documenta as decisões conforme o projeto ganha forma.</p>
+              <p class="skill-example"><q>Inicie a aplicação painel no workspace do Harness.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/bootstrap-workspace-project/SKILL.md" aria-label="Ler bootstrap-workspace-project no GitHub">Ler SKILL.md</a>
+            </article>
+          </div>
+        </div>
+
+        <div class="skill-group">
+          <h3>Bootstrap por stack</h3>
+          <div class="skill-grid skill-grid-three">
+            <article class="skill-card">
+              <h4>Angular</h4>
+              <code class="skill-name">angular-frontend-bootstrap</code>
+              <p>Prepara um plano de arquitetura para um frontend Angular e inicializa o escopo validado.</p>
+              <p class="skill-example"><q>Planeje o bootstrap do frontend Angular do painel.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/angular-frontend-bootstrap/SKILL.md" aria-label="Ler angular-frontend-bootstrap no GitHub">Ler SKILL.md</a>
+            </article>
+            <article class="skill-card">
+              <h4>NestJS</h4>
+              <code class="skill-name">nestjs-backend-bootstrap</code>
+              <p>Planeja e inicia um backend NestJS. Usa um YAML revisável para consolidar escolhas de arquitetura e infraestrutura.</p>
+              <p class="skill-example"><q>Prepare o plano inicial de uma API NestJS.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/nestjs-backend-bootstrap/SKILL.md" aria-label="Ler nestjs-backend-bootstrap no GitHub">Ler SKILL.md</a>
+            </article>
+            <article class="skill-card">
+              <h4>Spring Boot</h4>
+              <code class="skill-name">spring-java-bootstrap</code>
+              <p>Planeja e inicia um backend Java com Spring Boot. Registra as escolhas em YAML e implementa o escopo validado.</p>
+              <p class="skill-example"><q>Prepare o bootstrap de uma API em Java com Spring Boot.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/spring-java-bootstrap/SKILL.md" aria-label="Ler spring-java-bootstrap no GitHub">Ler SKILL.md</a>
+            </article>
+          </div>
+        </div>
+
+        <div class="skill-group">
+          <h3>Planejamento e coordenação</h3>
+          <div class="skill-grid skill-grid-three">
+            <article class="skill-card">
+              <h4>Planeje uma feature</h4>
+              <code class="skill-name">harness-feature-planning</code>
+              <p>Transforma o pedido em Spec, Spec Técnica e Tasks, seguindo o padrão de documentação do projeto. A entrega é o plano para a implementação.</p>
+              <p class="skill-example"><q>Planeje a exportação de relatórios em CSV.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/harness-feature-planning/SKILL.md" aria-label="Ler harness-feature-planning no GitHub">Ler SKILL.md</a>
+            </article>
+            <article class="skill-card">
+              <h4>Coordene subagentes</h4>
+              <code class="skill-name">orchestrate</code>
+              <p>Orienta quando delegar etapas independentes e como reunir implementação, testes e revisão sob responsabilidade do agente principal.</p>
+              <p class="skill-example"><q>Use orchestrate para dividir a implementação e validar as mudanças.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/orchestrate/SKILL.md" aria-label="Ler orchestrate no GitHub">Ler SKILL.md</a>
+            </article>
+            <article class="skill-card">
+              <h4>Coordene com GPT-6</h4>
+              <code class="skill-name">orchestrate-6</code>
+              <p>Adapta a coordenação aos modelos GPT-6, com indicações de modelo conforme o escopo e o risco de cada tarefa.</p>
+              <p class="skill-example"><q>Use orchestrate-6 para distribuir a investigação e a revisão desta mudança.</q></p>
+              <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/.agents/skills/orchestrate-6/SKILL.md" aria-label="Ler orchestrate-6 no GitHub">Ler SKILL.md</a>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">&gt;_</span> Harness Pocket Kit</a>
+      <div class="footer-links">
+        <a href="https://github.com/LucasVidigal98/harness-pocket-kit">GitHub</a>
+        <a href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/LICENSE">Licença MIT</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

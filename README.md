@@ -2,6 +2,8 @@
 
 Kit de skills e orientações para iniciar e desenvolver sistemas pessoais ou de pequenos grupos com apoio de agentes de IA. As skills de bootstrap incluem `angular-frontend-bootstrap`, `nestjs-backend-bootstrap` e `spring-java-bootstrap`. `harness-feature-planning` apoia o planejamento de features; `orchestrate` e `orchestrate-6` orientam trabalhos com subagentes.
 
+A [wiki do projeto](docs/index.html) reúne o guia de instalação, o catálogo de skills e exemplos de uso.
+
 ## Instalação versionada
 
 Use uma única raiz Git para o sistema inteiro. Na raiz desse repositório, instale a versão mais recente:
@@ -67,6 +69,10 @@ Inventários da versão 1 são migrados por `init` para `version: 2`; fontes e l
 Consulte [a especificação funcional](docs/specs/workspace-harness/spec.md) e [a especificação técnica](docs/specs/workspace-harness/spec-tecnica.md).
 
 Verificação completa: `npm test`. Os testes usam monorepos temporários, não acessam a rede e não exigem dependências de runtime.
+
+## Hospedar a wiki
+
+Abra `docs/index.html` para uma prévia local. No GitHub, acesse **Settings → Pages**, selecione **Deploy from a branch**, escolha `main` e `/docs` e salve. [Documentação do GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-from-a-branch).
 
 ## Licença
 
