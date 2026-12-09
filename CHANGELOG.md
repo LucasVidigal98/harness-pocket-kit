@@ -12,6 +12,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui. As versõe
 - Separação entre a orientação-base atualizável e as orientações locais do workspace.
 - Configuração sob demanda do MCP Chrome DevTools para Codex e Cursor durante `harness/scripts/harness.mjs init`.
 
+### Corrigido
+
+- A validação indica qual ponto de entrada precisa referenciar a orientação-base e qual caminho incluir. Em caso de falha, a CLI remove as configurações MCP criadas pela operação.
+
 ### Migração
 
 - Instalações anteriores podem ser adotadas com `npx harness-pocket-kit@1.0.0 adopt`.

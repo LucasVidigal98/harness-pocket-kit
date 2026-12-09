@@ -12,7 +12,7 @@ Use uma única raiz Git para o sistema inteiro. Na raiz desse repositório, inst
 npx harness-pocket-kit@latest install
 ```
 
-Também é possível fixar uma versão, por exemplo `npx harness-pocket-kit@1.0.0 install`. O comando instala apenas os arquivos oficiais em `harness/`, registra a versão e os hashes em `harness/.harness-kit/installed.json`, cria `inventory.json` e prepara pontos de entrada mínimos para Codex (`AGENTS.md`), Claude (`CLAUDE.md`) e Cursor (`.cursor/rules/harness.mdc`). Arquivos locais existentes são preservados; quando um ponto de entrada personalizado não encaminha para `harness/`, integre a instrução manualmente.
+Também é possível fixar uma versão, por exemplo `npx harness-pocket-kit@1.0.0 install`. O comando instala apenas os arquivos oficiais em `harness/`, registra a versão e os hashes em `harness/.harness-kit/installed.json`, cria `inventory.json` e prepara pontos de entrada mínimos para Codex (`AGENTS.md`), Claude (`CLAUDE.md`) e Cursor (`.cursor/rules/harness.mdc`). Arquivos locais existentes são preservados. Se a validação apontar um ponto de entrada personalizado sem referência à orientação-base, inclua no arquivo o caminho indicado para `harness/base/guidance.md` e repita a instalação.
 
 Instalações feitas por cópia antes da versão 1.0.0 podem ser adotadas uma única vez:
 

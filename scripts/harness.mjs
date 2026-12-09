@@ -155,7 +155,7 @@ async function writeEntryPointIfMissing(filePath, content) {
       console.log(`Ponto de entrada oficial atualizado: ${filePath}`);
       return true;
     }
-    if (!current.includes('harness/') || !current.includes('base/guidance.md')) {
+    if (!current.includes('harness/base/guidance.md')) {
       console.warn(`Atenção: integre manualmente as instruções do Harness no arquivo existente: ${filePath}`);
     }
     return false;
@@ -289,12 +289,14 @@ async function add(inputPath) {
   console.log(`Componente registrado: ${project.path}`);
 }
 
-async function checkEntryPoint(filePath) {
+async function checkEntryPoint(filePath, workspaceDir = monorepoDir) {
   const stat = await statOrNull(filePath);
   if (!stat || !stat.isFile() || stat.isSymbolicLink()) return `Ponto de entrada ausente ou inválido: ${filePath}`;
   const content = await readFile(filePath, 'utf8');
-  if (!content.includes('harness/')) return `Ponto de entrada não encaminha para harness/: ${filePath}`;
-  if (!content.includes('base/guidance.md')) return `Ponto de entrada não encaminha para a orientação-base: ${filePath}`;
+  if (!content.includes('harness/base/guidance.md')) {
+    const guidance = path.relative(workspaceDir, baseGuidancePath).split(path.sep).join('/');
+    return `Edite ${filePath} e inclua uma referência a ${guidance}.`;
+  }
   return null;
 }
 
@@ -316,7 +318,8 @@ async function check(inputPath) {
     }
     try {
       await assertSafeProject(projectPath);
-      const entryPointFailure = await checkEntryPoint(path.join(projectCodeDir(projectPath), 'AGENTS.md'));
+      const codeDir = projectCodeDir(projectPath);
+      const entryPointFailure = await checkEntryPoint(path.join(codeDir, 'AGENTS.md'), codeDir);
       if (entryPointFailure) failures.push(entryPointFailure);
       const entries = await readdir(projectGuidanceDir(projectPath), { withFileTypes: true });
       if (!entries.some((entry) => entry.isFile() && entry.name.endsWith('.md'))) {

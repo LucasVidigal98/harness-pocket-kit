@@ -44,6 +44,34 @@ test('install dry-run does not create harness', async (t) => {
   await assert.rejects(stat(path.join(workspace, 'harness')), { code: 'ENOENT' });
 });
 
+test('install explains a missing guidance reference and can be retried after manual integration', async (t) => {
+  const { workspace, execute, run } = await fixture(t);
+  const agentsPath = path.join(workspace, 'AGENTS.md');
+  const codexConfig = path.join(workspace, '.codex', 'config.toml');
+  const cursorConfig = path.join(workspace, '.cursor', 'mcp.json');
+  const agents = '# Regras locais\nLeia `harness/projects/` antes de trabalhar.\n';
+  await writeFile(agentsPath, agents);
+  await mkdir(path.dirname(codexConfig));
+  await writeFile(codexConfig, '# configuração local\n');
+
+  const result = execute('install');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /inclua uma referência a harness\/base\/guidance\.md/);
+  assert.equal(await readFile(agentsPath, 'utf8'), agents);
+  assert.equal(await readFile(codexConfig, 'utf8'), '# configuração local\n');
+  for (const file of ['harness', 'CLAUDE.md', '.cursor/rules/harness.mdc', '.cursor/mcp.json']) {
+    await assert.rejects(stat(path.join(workspace, file)), { code: 'ENOENT' });
+  }
+
+  const integrated = `${agents}\nLeia também \`harness/base/guidance.md\`.\n`;
+  await writeFile(agentsPath, integrated);
+  run('install');
+  assert.equal(await readFile(agentsPath, 'utf8'), integrated);
+  assert.equal(await readFile(codexConfig, 'utf8'), '# configuração local\n');
+  assert.ok((await stat(cursorConfig)).isFile());
+  assert.match(run('status').stdout, /Estado: atual/);
+});
+
 test('status and dry-run do not write files', async (t) => {
   const { workspace, run } = await fixture(t);
   run('install');
