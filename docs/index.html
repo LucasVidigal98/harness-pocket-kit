@@ -62,7 +62,7 @@
             <div class="command"><pre><code>npm exec --yes --package=./harness-pocket-kit-1.0.0.tgz -- harness-pocket-kit install</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando de instalação local">Copiar</button></div>
           </div>
         </div>
-        <p class="follow-up">A instalação cria <code>harness/</code>, registra a versão instalada e preserva os pontos de entrada existentes. Depois, peça ao agente <q>Configure o harness para este workspace.</q></p>
+        <p class="follow-up">Escolha Codex, Cursor e/ou Claude Code quando o instalador perguntar. Para automatizar a escolha, use <code>install --agents codex,cursor</code>. Depois, peça ao agente <q>Configure o harness para este workspace.</q></p>
         <details class="install-extra">
           <summary>Como usar o registro público do npm?</summary>
           <div class="details-body">
@@ -90,8 +90,8 @@
               <ul>
                 <li><strong>harness/</strong>
                   <ul>
-                    <li><code>inventory.json</code><span>Componentes registrados</span></li>
-                    <li><code>.agents/skills/</code><span>Skills compartilhadas</span></li>
+                    <li><code>inventory.json</code><span>Agentes e componentes</span></li>
+                    <li><code>.agents/skills/</code><span>Fonte das skills</span></li>
                     <li><code>base/guidance.md</code><span>Orientação oficial</span></li>
                     <li><code>common/</code><span>Orientações gerais</span></li>
                     <li><code>projects/</code><span>Documentos de cada componente</span></li>
@@ -101,7 +101,7 @@
               </ul>
             </li>
           </ul>
-          <p>Na raiz Git, <code>AGENTS.md</code>, <code>CLAUDE.md</code> e <code>.cursor/rules/harness.mdc</code> encaminham os agentes para as orientações em <code>harness/</code>.</p>
+          <p>Na raiz Git, cada agente selecionado recebe um ponto de entrada e cópias das skills em sua pasta: <code>.codex/skills/</code> e <code>.agents/skills/</code> para Codex, <code>.cursor/skills/</code> para Cursor e <code>.claude/skills/</code> para Claude Code.</p>
         </div>
       </div>
     </section>

@@ -17,6 +17,10 @@ async function fixture(t) {
   await mkdir(path.join(harness, 'scripts'), { recursive: true });
   await mkdir(path.join(harness, 'base'), { recursive: true });
   await mkdir(path.join(harness, '.agents', 'skills', 'example'), { recursive: true });
+  const skill = path.join(harness, '.agents', 'skills', 'example');
+  await writeFile(path.join(skill, 'SKILL.md'), '# Example\n');
+  await mkdir(path.join(skill, 'references'));
+  await writeFile(path.join(skill, 'references', 'guide.md'), '# Reference\n');
   await cp(path.join(source, 'harness.mjs'), path.join(harness, 'scripts', 'harness.mjs'));
   await cp(path.join(source, '..', 'base', 'guidance.md'), path.join(harness, 'base', 'guidance.md'));
   await mkdir(path.join(harness, 'base', 'mcp'), { recursive: true });
@@ -35,7 +39,7 @@ test('init creates a version 2 inventory and root entry points without discoveri
   const { monorepo, harness, run } = await fixture(t);
   await mkdir(path.join(monorepo, 'frontend'));
   run('init');
-  assert.deepEqual(JSON.parse(await readFile(path.join(harness, 'inventory.json'))), { version: 2, projects: [] });
+  assert.deepEqual(JSON.parse(await readFile(path.join(harness, 'inventory.json'))), { version: 2, projects: [], agents: ['codex', 'cursor', 'claude'] });
   assert.match(await readFile(path.join(monorepo, 'AGENTS.md'), 'utf8'), /harness\/inventory\.json/);
   assert.match(await readFile(path.join(monorepo, 'AGENTS.md'), 'utf8'), /harness\/base\/guidance\.md/);
   assert.match(await readFile(path.join(monorepo, 'CLAUDE.md'), 'utf8'), /harness\/common\/guidance\.md/);
@@ -45,6 +49,45 @@ test('init creates a version 2 inventory and root entry points without discoveri
     mcpServers: { 'chrome-devtools': { command: 'npx', args: ['-y', 'chrome-devtools-mcp@latest'] } },
   });
   assert.match(await readFile(path.join(harness, 'common', 'guidance.md'), 'utf8'), /decisões compartilhadas específicas/i);
+  for (const directory of ['.codex', '.agents', '.cursor', '.claude']) {
+    assert.equal(await readFile(path.join(monorepo, directory, 'skills', 'example', 'references', 'guide.md'), 'utf8'), '# Reference\n');
+  }
+});
+
+test('init records the selected agents and add and check reuse that selection', async (t) => {
+  const { monorepo, harness, execute, run } = await fixture(t);
+  const invalid = execute('init', '--agents', 'cursor,unknown');
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.stderr, /Escolha um ou mais agentes/);
+  await assert.rejects(lstat(path.join(harness, 'inventory.json')), { code: 'ENOENT' });
+  run('init', '--agents', ' Cursor, Claude, cursor ');
+  await mkdir(path.join(monorepo, 'backend'));
+  run('add', 'backend');
+  run('init');
+  run('check', 'backend');
+  assert.deepEqual(JSON.parse(await readFile(path.join(harness, 'inventory.json'))).agents, ['cursor', 'claude']);
+  for (const directory of ['.cursor', '.claude']) {
+    assert.equal(await readFile(path.join(monorepo, directory, 'skills', 'example', 'SKILL.md'), 'utf8'), '# Example\n');
+  }
+  for (const unselected of ['.codex', '.agents', 'AGENTS.md', 'backend/AGENTS.md']) {
+    await assert.rejects(lstat(path.join(monorepo, unselected)), { code: 'ENOENT' });
+  }
+});
+
+test('init refreshes untouched skills and preserves edited and pre-existing skills', async (t) => {
+  const { monorepo, harness, run } = await fixture(t);
+  const claude = path.join(monorepo, '.claude', 'skills', 'example');
+  const codex = path.join(monorepo, '.codex', 'skills', 'example');
+  const cursor = path.join(monorepo, '.cursor', 'skills', 'example');
+  await mkdir(claude, { recursive: true });
+  await writeFile(path.join(claude, 'SKILL.md'), '# Claude local\n');
+  run('init');
+  await writeFile(path.join(cursor, 'SKILL.md'), '# Cursor local\n');
+  await writeFile(path.join(harness, '.agents', 'skills', 'example', 'SKILL.md'), '# Example updated\n');
+  run('init');
+  assert.equal(await readFile(path.join(codex, 'SKILL.md'), 'utf8'), '# Example updated\n');
+  assert.equal(await readFile(path.join(cursor, 'SKILL.md'), 'utf8'), '# Cursor local\n');
+  assert.equal(await readFile(path.join(claude, 'SKILL.md'), 'utf8'), '# Claude local\n');
 });
 
 test('init preserves existing client MCP configuration', async (t) => {
@@ -104,7 +147,7 @@ test('init migrates a version 1 inventory without deleting legacy sources', asyn
   await writeFile(path.join(harness, 'projects', 'backend', 'codex', 'project.md'), '# Fonte legada\n');
   await writeFile(path.join(harness, 'inventory.json'), JSON.stringify({ version: 1, repositories: [{ path: 'backend', tool: 'codex' }] }));
   run('init');
-  assert.deepEqual(JSON.parse(await readFile(path.join(harness, 'inventory.json'))), { version: 2, projects: [{ path: 'backend' }] });
+  assert.deepEqual(JSON.parse(await readFile(path.join(harness, 'inventory.json'))), { version: 2, projects: [{ path: 'backend' }], agents: ['codex', 'cursor', 'claude'] });
   assert.equal(await readFile(path.join(harness, 'projects', 'backend', 'architecture.md'), 'utf8'), '# Arquitetura manual\n');
   assert.equal(await readFile(path.join(harness, 'projects', 'backend', 'codex', 'project.md'), 'utf8'), '# Fonte legada\n');
   run('check');
@@ -143,7 +186,7 @@ test('existing component AGENTS.md is preserved and must reference Harness', asy
 test('component paths cannot escape the monorepo or cross symbolic links', async (t) => {
   const { monorepo, execute, run } = await fixture(t);
   await mkdir(path.join(monorepo, 'real'));
-  await symlink(path.join(monorepo, 'real'), path.join(monorepo, 'linked'), 'dir');
+  await symlink(path.join(monorepo, 'real'), path.join(monorepo, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
   run('init');
   for (const invalid of ['../outside', 'harness/projects', '.git/hooks', 'linked']) {
     const result = execute('add', invalid);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -44,6 +45,26 @@ test('install dry-run does not create harness', async (t) => {
   await assert.rejects(stat(path.join(workspace, 'harness')), { code: 'ENOENT' });
 });
 
+test('install prompts in a terminal and update reuses the recorded selection', async (t) => {
+  const { workspace, run } = await fixture(t);
+  const terminalInput = 'data:text/javascript,Object.defineProperty(process.stdin,"isTTY",{value:true})';
+  const result = spawnSync(process.execPath, ['--import', terminalInput, cli, 'install'], {
+    cwd: workspace, encoding: 'utf8', input: 'cursor\n', timeout: 10000,
+  });
+  assert.equal(result.status, 0, result.stderr || String(result.error));
+  assert.match(result.stdout, /Para quais agentes instalar o Harness/);
+  const installedPath = path.join(workspace, 'harness', '.harness-kit', 'installed.json');
+  const installed = JSON.parse(await readFile(installedPath, 'utf8'));
+  installed.packageVersion = '0.9.0';
+  await writeFile(installedPath, JSON.stringify(installed));
+  run('update', '--allow-major');
+  assert.deepEqual(JSON.parse(await readFile(path.join(workspace, 'harness', 'inventory.json'))).agents, ['cursor']);
+  assert.ok((await stat(path.join(workspace, '.cursor', 'skills', 'spring-java-bootstrap', 'references', 'architecture.md'))).isFile());
+  for (const directory of ['.codex', '.agents', '.claude']) {
+    await assert.rejects(stat(path.join(workspace, directory)), { code: 'ENOENT' });
+  }
+});
+
 test('install explains a missing guidance reference and can be retried after manual integration', async (t) => {
   const { workspace, execute, run } = await fixture(t);
   const agentsPath = path.join(workspace, 'AGENTS.md');
@@ -54,12 +75,12 @@ test('install explains a missing guidance reference and can be retried after man
   await mkdir(path.dirname(codexConfig));
   await writeFile(codexConfig, '# configuração local\n');
 
-  const result = execute('install');
+  const result = execute('install', '--agents', 'codex,cursor');
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /inclua uma referência a harness\/base\/guidance\.md/);
   assert.equal(await readFile(agentsPath, 'utf8'), agents);
   assert.equal(await readFile(codexConfig, 'utf8'), '# configuração local\n');
-  for (const file of ['harness', 'CLAUDE.md', '.cursor/rules/harness.mdc', '.cursor/mcp.json']) {
+  for (const file of ['harness', 'CLAUDE.md', '.cursor', '.codex/skills', '.agents']) {
     await assert.rejects(stat(path.join(workspace, file)), { code: 'ENOENT' });
   }
 
@@ -100,16 +121,25 @@ test('update refuses major changes and detects local official edits before writi
 
 test('failed post-update validation restores the installed manifest', async (t) => {
   const { workspace, execute, run } = await fixture(t);
-  run('install');
-  const installedPath = path.join(workspace, 'harness', '.harness-kit', 'installed.json');
+  run('install', '--agents', 'codex');
+  const harness = path.join(workspace, 'harness');
+  const installedPath = path.join(harness, '.harness-kit', 'installed.json');
   const installed = JSON.parse(await readFile(installedPath, 'utf8'));
   installed.packageVersion = '0.9.0';
+  const skillPath = '.agents/skills/angular-frontend-bootstrap/SKILL.md';
+  const originalSkill = '# Skill da versão anterior\n';
+  await writeFile(path.join(harness, skillPath), originalSkill);
+  installed.files.find((file) => file.path === skillPath).sha256 = createHash('sha256').update(originalSkill).digest('hex');
   await writeFile(installedPath, `${JSON.stringify(installed, null, 2)}\n`);
+  const setup = spawnSync(process.execPath, [path.join(harness, 'scripts', 'harness.mjs'), 'init'], { cwd: workspace, encoding: 'utf8' });
+  assert.equal(setup.status, 0, setup.stderr);
   await writeFile(path.join(workspace, 'AGENTS.md'), '# personalizado sem encaminhamento\n');
   const result = execute('update', '--allow-major');
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Validação encontrou problemas/);
   assert.equal(JSON.parse(await readFile(installedPath, 'utf8')).packageVersion, '0.9.0');
+  assert.equal(await readFile(path.join(harness, skillPath), 'utf8'), originalSkill);
+  assert.equal(await readFile(path.join(workspace, '.codex/skills/angular-frontend-bootstrap/SKILL.md'), 'utf8'), originalSkill);
 });
 
 test('adopt classifies an intact legacy copy and preserves local content', async (t) => {

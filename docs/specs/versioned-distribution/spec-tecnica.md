@@ -33,7 +33,7 @@ O pacote se chama `harness-pocket-kit`, começa em `1.0.0` e contém uma lista e
 
 Comandos propostos:
 
-- `npx harness-pocket-kit@latest install`: instala a versão-alvo e chama a inicialização do workspace;
+- `npx harness-pocket-kit@latest install [--agents <lista>]`: instala a versão-alvo e configura os agentes selecionados. Sem a opção, um terminal interativo pergunta quais agentes instalar;
 - `npx harness-pocket-kit@latest status`: compara a versão do pacote executado com a versão instalada sem escrever;
 - `npx harness-pocket-kit@latest update`: atualiza uma instalação já versionada;
 - `npx harness-pocket-kit@<versão> update`: instala uma versão-alvo explícita;
@@ -86,7 +86,7 @@ Esse arquivo deve ser versionado junto com o projeto consumidor. Ele permite rep
 8. Em `--dry-run`, exibir a operação e encerrar.
 9. Preparar os novos arquivos em diretório temporário, validar hashes e manter cópia temporária dos alvos afetados.
 10. Aplicar adições, substituições e remoções. Uma remoção só é permitida para arquivo gerenciado cujo hash local ainda seja o oficial instalado.
-11. Executar migrações da faixa de versões e depois `node harness/scripts/harness.mjs check`.
+11. Inicializar o workspace com a seleção existente em `harness/inventory.json`, renovar as cópias intactas das skills e executar a validação.
 12. Gravar `installed.json` somente depois das validações.
 13. Se escrita, migração ou `check` falhar, restaurar os arquivos afetados e o manifesto anterior.
 14. Exibir resumo com versão anterior, versão nova, arquivos alterados e itens preservados.

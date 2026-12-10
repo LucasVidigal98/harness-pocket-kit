@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-import { lstat, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
 const harnessDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -10,6 +13,8 @@ const baseGuidancePath = path.join(harnessDir, 'base', 'guidance.md');
 const commonGuidancePath = path.join(harnessDir, 'common', 'guidance.md');
 const codexMcpConfigPath = path.join(harnessDir, 'base', 'mcp', 'codex-config.toml');
 const cursorMcpConfigPath = path.join(harnessDir, 'base', 'mcp', 'cursor-config.json');
+const sourceSkillsDir = path.join(harnessDir, '.agents', 'skills');
+const skillMarker = '.harness-skill-sha256';
 
 const localGuidance = `Registre aqui somente convenções e decisões compartilhadas específicas deste workspace.
 As orientações locais complementam \`harness/base/guidance.md\` e prevalecem sobre a base quando houver conflito explícito.`;
@@ -40,23 +45,61 @@ Antes de trabalhar:
 As orientações específicas prevalecem sobre as gerais. Mantenha a documentação viva conforme decisões e implementação mudarem.
 `;
 
-const entryPoints = [
-  [path.join(monorepoDir, 'AGENTS.md'), entryPointBody],
-  [path.join(monorepoDir, 'CLAUDE.md'), entryPointBody],
-  [path.join(monorepoDir, '.cursor', 'rules', 'harness.mdc'), `---\ndescription: Encaminha o agente para as orientações centrais do Harness\nalwaysApply: true\n---\n\n${entryPointBody}`],
-];
+const agentSettings = {
+  codex: {
+    entry: ['AGENTS.md', entryPointBody],
+    config: ['.codex/config.toml', codexMcpConfigPath, 'MCP do Codex'],
+    skills: ['.codex/skills', '.agents/skills'],
+  },
+  cursor: {
+    entry: ['.cursor/rules/harness.mdc', `---\ndescription: Encaminha o agente para as orientações centrais do Harness\nalwaysApply: true\n---\n\n${entryPointBody}`],
+    config: ['.cursor/mcp.json', cursorMcpConfigPath, 'MCP do Cursor'],
+    skills: ['.cursor/skills'],
+  },
+  claude: { entry: ['CLAUDE.md', entryPointBody], skills: ['.claude/skills'] },
+};
+const allAgents = Object.keys(agentSettings);
 
-function usage() {
-  console.log(`Uso:\n  node harness/scripts/harness.mjs init\n  node harness/scripts/harness.mjs add <caminho-relativo>\n  node harness/scripts/harness.mjs check [caminho-relativo]`);
+function validateAgents(agents) {
+  if (!Array.isArray(agents) || !agents.length || agents.some((agent) => !allAgents.includes(agent))) {
+    throw new Error(`Escolha um ou mais agentes: ${allAgents.join(', ')}.`);
+  }
+  return [...new Set(agents)];
 }
 
-async function writeWorkspaceConfigIfMissing(filePath, sourcePath, label) {
+function parseAgents(value) {
+  const normalized = value.trim().toLowerCase();
+  return normalized === 'todos' || normalized === 'all' ? allAgents : validateAgents(normalized.split(',').map((agent) => agent.trim()));
+}
+
+export async function selectAgents(value, saved) {
+  if (value !== undefined) return parseAgents(value);
+  if (saved) return validateAgents(saved);
+  if (!process.stdin.isTTY) return allAgents;
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await Promise.race([
+      terminal.question(`Para quais agentes instalar o Harness? (${allAgents.join(', ')}. Separe por vírgulas ou pressione Enter para todos.) `),
+      once(terminal, 'close').then(() => { throw new Error('Seleção de agentes cancelada.'); }),
+    ]);
+    return parseAgents(answer.trim() || 'todos');
+  } finally {
+    terminal.close();
+  }
+}
+
+function usage() {
+  console.log(`Uso:\n  node harness/scripts/harness.mjs init [--agents <codex,cursor,claude>]\n  node harness/scripts/harness.mjs add <caminho-relativo>\n  node harness/scripts/harness.mjs check [caminho-relativo]`);
+}
+
+async function writeWorkspaceConfigIfMissing(filePath, sourcePath, label, beforeWrite) {
+  await ensureRealDirectory(monorepoDir, path.dirname(filePath), 'monorepo', beforeWrite);
   if (await exists(filePath)) {
     console.warn(`Atenção: configuração ${label} já existe e foi preservada: ${filePath}`);
     return false;
   }
   const content = await readFile(sourcePath, 'utf8');
-  await mkdir(path.dirname(filePath), { recursive: true });
+  await beforeWrite?.(filePath);
   await writeFile(filePath, content, { flag: 'wx' });
   console.log(`Configuração ${label} criada: ${filePath}`);
   return true;
@@ -109,7 +152,7 @@ async function exists(filePath) {
   return Boolean(await statOrNull(filePath));
 }
 
-async function ensureRealDirectory(root, directory, label) {
+async function ensureRealDirectory(root, directory, label, beforeWrite) {
   const relative = path.relative(root, directory);
   if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error(`Caminho fora de ${label}: ${directory}`);
@@ -125,7 +168,94 @@ async function ensureRealDirectory(root, directory, label) {
     if (stat && (!stat.isDirectory() || stat.isSymbolicLink())) {
       throw new Error(`Diretório não pode ser link nem arquivo: ${current}`);
     }
-    if (!stat) await mkdir(current);
+    if (!stat) {
+      await beforeWrite?.(current, 'directory');
+      await mkdir(current);
+    }
+  }
+}
+
+async function skillHash(directory, ignoreMarker = false) {
+  const hash = createHash('sha256');
+  async function walk(parent) {
+    const entries = await readdir(parent, { withFileTypes: true });
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name, 'en'))) {
+      if (parent === directory && ignoreMarker && entry.name === skillMarker) continue;
+      const filePath = path.join(parent, entry.name);
+      const relative = path.relative(directory, filePath).split(path.sep).join('/');
+      if (entry.isDirectory()) {
+        hash.update(JSON.stringify(['directory', relative]));
+        if (!(await walk(filePath))) return false;
+      } else if (entry.isFile()) {
+        const fileHash = createHash('sha256').update(await readFile(filePath)).digest('hex');
+        hash.update(JSON.stringify(['file', relative, fileHash]));
+      } else return false;
+    }
+    return true;
+  }
+  return (await walk(directory)) ? hash.digest('hex') : null;
+}
+
+async function installSkill(source, destination, sourceHash, beforeWrite) {
+  const existing = await statOrNull(destination);
+  if (existing) {
+    const marker = path.join(destination, skillMarker);
+    const installedHash = existing.isDirectory() && (await statOrNull(marker))?.isFile()
+      ? await readFile(marker, 'utf8') : null;
+    if (!installedHash || installedHash !== await skillHash(destination, true)) {
+      console.warn(`Atenção: skill existente preservada: ${destination}`);
+      return;
+    }
+    if (installedHash === sourceHash) return;
+  }
+
+  const temporary = await mkdtemp(path.join(path.dirname(destination), '.harness-'));
+  const staged = path.join(temporary, 'skill');
+  const backup = path.join(temporary, 'backup');
+  let backedUp = false;
+  try {
+    await cp(source, staged, { recursive: true });
+    await writeFile(path.join(staged, skillMarker), sourceHash, { flag: 'wx' });
+    await beforeWrite?.(destination);
+    if (existing) {
+      await rename(destination, backup);
+      backedUp = true;
+    }
+    await rename(staged, destination);
+    backedUp = false;
+  } catch (error) {
+    if (backedUp) {
+      await rename(backup, destination);
+      backedUp = false;
+    }
+    throw error;
+  } finally {
+    if (!backedUp) await rm(temporary, { recursive: true, force: true });
+  }
+}
+
+async function installSkills(agents, beforeWrite) {
+  for (const directory of [path.dirname(sourceSkillsDir), sourceSkillsDir]) {
+    if (!(await statOrNull(directory))?.isDirectory()) {
+      throw new Error(`Diretório de skills ausente ou inválido: ${directory}`);
+    }
+  }
+  const skills = new Map();
+  const entries = await readdir(sourceSkillsDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const source = path.join(sourceSkillsDir, entry.name);
+    if (!(await statOrNull(path.join(source, 'SKILL.md')))?.isFile()) continue;
+    const hash = await skillHash(source);
+    if (!hash || await exists(path.join(source, skillMarker))) throw new Error(`Conteúdo inválido na skill: ${source}`);
+    skills.set(entry.name, hash);
+  }
+  for (const agent of agents) {
+    for (const relative of agentSettings[agent].skills) {
+      const directory = path.join(monorepoDir, relative);
+      await ensureRealDirectory(monorepoDir, directory, 'monorepo', beforeWrite);
+      for (const [name, hash] of skills) await installSkill(path.join(sourceSkillsDir, name), path.join(directory, name), hash, beforeWrite);
+    }
   }
 }
 
@@ -142,7 +272,8 @@ function legacyEntryPointContent(content) {
     .replace(/(`[^`]*inventory\.json`), (`[^`]*base\/guidance\.md`) e (`[^`]*common\/guidance\.md`)/, '$1 e $3');
 }
 
-async function writeEntryPointIfMissing(filePath, content) {
+async function writeEntryPointIfMissing(filePath, content, beforeWrite) {
+  await ensureRealDirectory(monorepoDir, path.dirname(filePath), 'monorepo', beforeWrite);
   if (await exists(filePath)) {
     const stat = await lstat(filePath);
     if (!stat.isFile() || stat.isSymbolicLink()) {
@@ -151,6 +282,7 @@ async function writeEntryPointIfMissing(filePath, content) {
     }
     const current = await readFile(filePath, 'utf8');
     if (current === legacyEntryPointContent(content)) {
+      await beforeWrite?.(filePath);
       await writeFile(filePath, content);
       console.log(`Ponto de entrada oficial atualizado: ${filePath}`);
       return true;
@@ -160,7 +292,7 @@ async function writeEntryPointIfMissing(filePath, content) {
     }
     return false;
   }
-  await ensureRealDirectory(monorepoDir, path.dirname(filePath), 'monorepo');
+  await beforeWrite?.(filePath);
   await writeFile(filePath, content, { flag: 'wx' });
   return true;
 }
@@ -206,6 +338,7 @@ async function loadInventory() {
     throw new Error('Inventário inválido. Esperado { "version": 2, "projects": [...] }.');
   }
   validateProjects(inventory.projects);
+  if (inventory.agents !== undefined) validateAgents(inventory.agents);
   return { inventory, existed: true, migrated: false };
 }
 
@@ -239,36 +372,45 @@ async function scaffoldProject(projectPath) {
   await writeHarnessFileIfMissing(marker, 'Templates iniciais criados. Não remover: documentos ausentes não devem ser recriados automaticamente.\n');
 }
 
-async function ensureComponentEntryPoint(projectPath) {
+async function ensureComponentEntryPoint(projectPath, beforeWrite) {
   await assertSafeProject(projectPath);
-  return writeEntryPointIfMissing(path.join(projectCodeDir(projectPath), 'AGENTS.md'), componentEntryPoint(projectPath));
+  return writeEntryPointIfMissing(path.join(projectCodeDir(projectPath), 'AGENTS.md'), componentEntryPoint(projectPath), beforeWrite);
 }
 
-async function ensureSharedSources() {
+async function ensureSharedSources(agents, beforeWrite) {
   if (!(await exists(baseGuidancePath))) {
     throw new Error(`Orientação-base oficial ausente: ${baseGuidancePath}. Reinstale os arquivos gerenciados do Harness.`);
   }
   await writeHarnessFileIfMissing(commonGuidancePath, `# Orientações locais do workspace\n\n${localGuidance}\n`);
-  for (const [filePath, content] of entryPoints) await writeEntryPointIfMissing(filePath, content);
-  await writeWorkspaceConfigIfMissing(path.join(monorepoDir, '.codex', 'config.toml'), codexMcpConfigPath, 'MCP do Codex');
-  await writeWorkspaceConfigIfMissing(path.join(monorepoDir, '.cursor', 'mcp.json'), cursorMcpConfigPath, 'MCP do Cursor');
+  for (const agent of agents) {
+    const { entry, config } = agentSettings[agent];
+    await writeEntryPointIfMissing(path.join(monorepoDir, entry[0]), entry[1], beforeWrite);
+    if (config) await writeWorkspaceConfigIfMissing(path.join(monorepoDir, config[0]), config[1], config[2], beforeWrite);
+  }
+  await installSkills(agents, beforeWrite);
 }
 
-async function init() {
+export async function init({ agents: requested, prompt = true, beforeWrite } = {}) {
+  await assertMonorepoRoot();
   const { inventory, existed, migrated } = await loadInventory();
-  await ensureSharedSources();
+  const agents = requested ? validateAgents(requested) : await selectAgents(undefined, inventory.agents ?? (prompt ? undefined : allAgents));
+  const selectionChanged = JSON.stringify(inventory.agents) !== JSON.stringify(agents);
+  inventory.agents = agents;
+  await ensureSharedSources(agents, beforeWrite);
   for (const project of inventory.projects) {
     await scaffoldProject(project.path);
+    if (!agents.includes('codex')) continue;
     try {
-      await ensureComponentEntryPoint(project.path);
+      await ensureComponentEntryPoint(project.path, beforeWrite);
     } catch (error) {
       console.warn(`Atenção: não foi possível preparar ${project.path}/AGENTS.md: ${error.message}`);
     }
   }
-  if (!existed || migrated) await saveInventory(inventory);
+  if (!existed || migrated || selectionChanged) await saveInventory(inventory);
   if (!existed) console.log('Inventário criado sem componentes. Use "add <caminho-relativo>" para registrá-los.');
   else if (migrated) console.log('Inventário migrado da versão 1 para a versão 2. Ferramentas agora são configuradas na raiz do monorepo.');
-  else console.log('Inventário existente preservado.');
+  else if (!selectionChanged) console.log('Inventário existente preservado.');
+  console.log(`Agentes do Harness: ${agents.join(', ')}.`);
   console.log(`Inventário: ${inventoryPath}`);
 }
 
@@ -276,14 +418,15 @@ async function add(inputPath) {
   const projectPath = relativeProjectPath(inputPath);
   await assertSafeProject(projectPath);
   const { inventory, migrated } = await loadInventory();
+  inventory.agents = await selectAgents(undefined, inventory.agents);
   let project = inventory.projects.find((item) => item.path === projectPath);
   if (!project) {
     project = { path: projectPath };
     inventory.projects.push(project);
   }
-  await ensureSharedSources();
+  await ensureSharedSources(inventory.agents);
   await scaffoldProject(projectPath);
-  await ensureComponentEntryPoint(projectPath);
+  if (inventory.agents.includes('codex')) await ensureComponentEntryPoint(projectPath);
   await saveInventory(inventory);
   if (migrated) console.log('Inventário migrado para a versão 2.');
   console.log(`Componente registrado: ${project.path}`);
@@ -300,15 +443,17 @@ async function checkEntryPoint(filePath, workspaceDir = monorepoDir) {
   return null;
 }
 
-async function check(inputPath) {
+export async function check(inputPath) {
   const { inventory, migrated } = await loadInventory();
   if (migrated) throw new Error('Execute "init" para migrar o inventário para a versão 2 antes da validação.');
   const selected = inputPath ? [relativeProjectPath(inputPath)] : inventory.projects.map((project) => project.path);
   const failures = [];
   if (!(await exists(baseGuidancePath))) failures.push(`Orientação-base oficial ausente: ${baseGuidancePath}`);
   if (!(await exists(commonGuidancePath))) failures.push(`Orientação geral ausente: ${commonGuidancePath}`);
-  for (const [filePath] of entryPoints) {
-    const failure = await checkEntryPoint(filePath);
+  const agents = inventory.agents ?? allAgents;
+  for (const agent of agents) {
+    const [filePath] = agentSettings[agent].entry;
+    const failure = await checkEntryPoint(path.join(monorepoDir, filePath));
     if (failure) failures.push(failure);
   }
   for (const projectPath of selected) {
@@ -318,9 +463,11 @@ async function check(inputPath) {
     }
     try {
       await assertSafeProject(projectPath);
-      const codeDir = projectCodeDir(projectPath);
-      const entryPointFailure = await checkEntryPoint(path.join(codeDir, 'AGENTS.md'), codeDir);
-      if (entryPointFailure) failures.push(entryPointFailure);
+      if (agents.includes('codex')) {
+        const codeDir = projectCodeDir(projectPath);
+        const entryPointFailure = await checkEntryPoint(path.join(codeDir, 'AGENTS.md'), codeDir);
+        if (entryPointFailure) failures.push(entryPointFailure);
+      }
       const entries = await readdir(projectGuidanceDir(projectPath), { withFileTypes: true });
       if (!entries.some((entry) => entry.isFile() && entry.name.endsWith('.md'))) {
         failures.push(`Nenhum documento temático encontrado para: ${projectPath}`);
@@ -336,15 +483,18 @@ async function check(inputPath) {
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === '--help' || command === '-h') return usage();
-  await assertMonorepoRoot();
   if (command === 'init' && args.length === 0) return init();
+  if (command === 'init' && args.length === 2 && args[0] === '--agents') return init({ agents: await selectAgents(args[1]) });
+  await assertMonorepoRoot();
   if (command === 'add' && args.length === 1) return add(args[0]);
   if (command === 'check' && args.length <= 1) return check(args[0]);
   usage();
   process.exitCode = 2;
 }
 
-main().catch((error) => {
-  console.error(`Erro: ${error.message}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(`Erro: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

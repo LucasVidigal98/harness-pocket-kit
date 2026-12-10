@@ -35,6 +35,6 @@ The bootstrap YAML is the initial review/implementation plan. These documents ar
 
 ## Tool entry points
 
-Only prepare the chosen tool. Codex's generated `AGENTS.md` and Cursor's generated `harness-documents.mdc` contain maintenance instructions and an index of regular `.md` files directly in the project guidance directory. Paths are relative to the application repository root, including nested repositories, not to the symlink destination.
+The inventory's `agents` field applies to the whole workspace. Each selected agent gets a root entry point that directs it to the shared guidance and relevant component documents. When Codex is selected, registered components also get an `AGENTS.md` with paths relative to that component.
 
-Run `node harness/scripts/harness.mjs sync <relative-path>` from the workspace root after changing document names or tool-specific sources; use `sync` for shared changes. Content-only document edits take effect directly because agents read the source. Never edit generated outputs. Preserve occupied link destinations and existing sources.
+Agents read component documents directly from `harness/`, so content changes and renamed documents take effect immediately. Run `node harness/scripts/harness.mjs check <relative-path>` from the root to validate the component.

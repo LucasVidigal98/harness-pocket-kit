@@ -9,15 +9,15 @@
     },
     {
       "path": ".agents/skills/bootstrap-workspace-project/SKILL.md",
-      "sha256": "53a73a1c5fff36beddadcde90fbbeced67989d53003666d21a7f70f81bf9b778"
+      "sha256": "17fcee5f6f929113369b43d81e125b7253cb0cb42d0f6eb1eb8465466731cc54"
     },
     {
       "path": ".agents/skills/configure-workspace-harness/SKILL.md",
-      "sha256": "d740791ccea28c84f691f3b987f64ce29a1495695798c5290153e28e72754e23"
+      "sha256": "08d9ea35590354feed86c1f7e9441daefa96341a735283099937611d4a6e92cc"
     },
     {
       "path": ".agents/skills/configure-workspace-harness/references/project-guidance.md",
-      "sha256": "0185cc271c9238a7d94aa302b6d74992c6ecd926dd33d8cbbf856c07e19e5751"
+      "sha256": "86732378a88499db96fb66fc179c050cf86c664983c7bf6777137e770d00b019"
     },
     {
       "path": ".agents/skills/harness-feature-planning/SKILL.md",
@@ -69,7 +69,7 @@
     },
     {
       "path": "scripts/harness.mjs",
-      "sha256": "261fe515248506158ddf95343b19af2611d97480a8d421f6971c5182045d57d1"
+      "sha256": "1bcd4db80d5407a49cd9cb901d383760088c9987316b152011b67cb663ed4f1c"
     }
   ]
 }

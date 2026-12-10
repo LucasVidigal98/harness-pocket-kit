@@ -6,13 +6,13 @@ Um sistema pode reunir frontend, backend, infraestrutura e outros componentes so
 
 ## Objetivo
 
-Manter skills e orientações gerais e específicas em uma única pasta `harness/`, consultada diretamente por Codex, Cursor e Claude a partir da raiz do monorepo.
+Manter a fonte das skills e das orientações em `harness/`. Instalar as skills e os pontos de entrada dos agentes escolhidos na raiz Git do monorepo.
 
 ## Fluxo esperado
 
 1. A pessoa cria ou usa um único repositório Git e copia o kit para `<raiz>/harness`.
-2. Executa `node harness/scripts/harness.mjs init` na raiz. O comando cria o inventário, a orientação geral e pontos de entrada ausentes para as ferramentas suportadas.
-3. Registra somente os componentes de código desejados com `add <caminho-relativo>`. O comando cria os templates e um `AGENTS.md` mínimo no componente. Não há descoberta por nome, posição ou presença de `.git`.
+2. Executa `node harness/scripts/harness.mjs init` na raiz e escolhe Codex, Cursor e/ou Claude Code. O comando salva a escolha no inventário, cria a orientação geral e instala os pontos de entrada e as skills correspondentes. A CLI versionada também oferece essa seleção em `install`.
+3. Registra os componentes de código desejados com `add <caminho-relativo>`. O comando cria os templates e, se Codex estiver selecionado, um `AGENTS.md` mínimo no componente.
 4. O agente lê o inventário, identifica os componentes afetados e consulta a orientação geral e os documentos específicos correspondentes.
 5. O agente mantém esses documentos conforme decisões são adotadas e a implementação muda.
 6. `check [path]` valida inventário, caminhos, documentos e encaminhamento dos pontos de entrada.
@@ -20,10 +20,10 @@ Manter skills e orientações gerais e específicas em uma única pasta `harness
 ## Critérios de aceite
 
 - A pasta que contém `harness/` é a raiz de um único repositório Git.
-- O inventário v2 identifica componentes por caminhos relativos livres e não guarda uma ferramenta por componente.
-- Codex, Cursor e Claude encontram o Harness por pequenos arquivos de entrada na raiz.
-- Cada componente registrado possui um `AGENTS.md` regular, sem symlink, que usa o caminho relativo correto até `harness/`.
-- Orientações e skills permanecem sob `harness/` e são lidas diretamente, sem cópias ou symlinks.
+- O inventário v2 identifica componentes em `projects` e guarda a seleção do workspace em `agents`.
+- Os agentes selecionados encontram o Harness por pequenos arquivos de entrada na raiz.
+- Quando Codex está selecionado, cada componente registrado recebe um `AGENTS.md` regular com o caminho relativo até `harness/`.
+- As orientações são lidas diretamente em `harness/`. O script instala cópias completas das skills, preservando skills locais e editadas.
 - Pontos de entrada existentes não são substituídos; conflitos são informados para integração manual.
 - Componentes aninhados e ainda vazios podem ser registrados explicitamente.
 - Caminhos que escapam da raiz, entram em `harness/` ou atravessam symlinks são rejeitados.

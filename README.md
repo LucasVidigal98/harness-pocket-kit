@@ -12,7 +12,17 @@ Use uma única raiz Git para o sistema inteiro. Na raiz desse repositório, inst
 npx harness-pocket-kit@latest install
 ```
 
-Também é possível fixar uma versão, por exemplo `npx harness-pocket-kit@1.0.0 install`. O comando instala apenas os arquivos oficiais em `harness/`, registra a versão e os hashes em `harness/.harness-kit/installed.json`, cria `inventory.json` e prepara pontos de entrada mínimos para Codex (`AGENTS.md`), Claude (`CLAUDE.md`) e Cursor (`.cursor/rules/harness.mdc`). Arquivos locais existentes são preservados. Se a validação apontar um ponto de entrada personalizado sem referência à orientação-base, inclua no arquivo o caminho indicado para `harness/base/guidance.md` e repita a instalação.
+Também é possível fixar uma versão, por exemplo `npx harness-pocket-kit@1.0.0 install`. No terminal, o instalador pergunta quais agentes configurar. Informe `codex`, `cursor` e/ou `claude`, separados por vírgulas. Enter seleciona todos. Em execução sem terminal, o padrão também é instalar para todos. Para escolher explicitamente, use `npx harness-pocket-kit@latest install --agents codex,cursor`.
+
+O comando instala os arquivos oficiais em `harness/`, registra a versão em `harness/.harness-kit/installed.json` e guarda a seleção em `harness/inventory.json`. Ele prepara os pontos de entrada e as skills correspondentes na raiz Git.
+
+| Agente | Ponto de entrada | Pastas de skills |
+| --- | --- | --- |
+| Codex | `AGENTS.md` | `.codex/skills/` e `.agents/skills/` para descoberta automática |
+| Cursor | `.cursor/rules/harness.mdc` | `.cursor/skills/` |
+| Claude Code | `CLAUDE.md` | `.claude/skills/` |
+
+As cópias incluem as referências e demais arquivos de cada skill. O inicializador preserva skills locais ou editadas. Se a validação apontar um ponto de entrada personalizado, inclua nele o caminho indicado para `harness/base/guidance.md` e repita a instalação.
 
 Instalações feitas por cópia antes da versão 1.0.0 podem ser adotadas uma única vez:
 
@@ -46,9 +56,11 @@ node harness/scripts/harness.mjs add apps/web
 node harness/scripts/harness.mjs add services/api
 ```
 
-O inventário guarda caminhos relativos em `projects`. Todos os componentes, a pasta `harness/` e os pontos de entrada pertencem ao mesmo repositório Git. `add` também cria um `AGENTS.md` pequeno dentro do componente, apontando pelos caminhos relativos corretos para suas orientações centrais e específicas. Não são criados symlinks e o script não procura repositórios internos.
+O inventário guarda caminhos relativos em `projects`. Todos os componentes, a pasta `harness/` e os pontos de entrada pertencem ao mesmo repositório Git. Quando Codex está selecionado, `add` também cria um `AGENTS.md` no componente, com caminhos relativos para as orientações centrais e específicas.
 
-O `init` prepara também o MCP Chrome DevTools para Codex (`.codex/config.toml`) e Cursor (`.cursor/mcp.json`), quando esses arquivos ainda não existem. O servidor usa `npx -y chrome-devtools-mcp@latest` e baixa o pacote no primeiro uso; Node.js/npm e Chrome são pré-requisitos. Como o MCP pode ler e modificar páginas abertas, prefira a instância isolada do servidor e não conecte sessões autenticadas sem necessidade.
+Em uma instalação por cópia, execute `node harness/scripts/harness.mjs init` para escolher os agentes na primeira execução e preparar o workspace. Nas próximas execuções, `init` reaproveita a seleção do inventário. Para mudá-la, use `node harness/scripts/harness.mjs init --agents codex,cursor`. Pastas de agentes configurados anteriormente são preservadas. `init` e atualizações da CLI renovam cópias intactas das skills que continuam disponíveis na fonte em `harness/.agents/skills/`.
+
+Quando Codex ou Cursor são escolhidos, `init` prepara também o MCP Chrome DevTools em `.codex/config.toml` ou `.cursor/mcp.json`, respectivamente, quando o arquivo ainda está ausente. O servidor usa `npx -y chrome-devtools-mcp@latest` e baixa o pacote no primeiro uso; Node.js/npm e Chrome são pré-requisitos. Como o MCP pode ler e modificar páginas abertas, prefira a instância isolada do servidor e não conecte sessões autenticadas sem necessidade.
 
 Peça ao agente: **“Configure o harness para este workspace.”** O agente consulta a base, o inventário e os componentes relevantes e mantém as orientações locais diretamente em `harness/common/` e `harness/projects/<caminho>/`.
 

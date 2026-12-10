@@ -7,7 +7,11 @@ monorepo/
 ├── .git/
 ├── AGENTS.md
 ├── CLAUDE.md
+├── .agents/skills/
+├── .codex/skills/
 ├── .cursor/rules/harness.mdc
+├── .cursor/skills/
+├── .claude/skills/
 ├── harness/
 │   ├── inventory.json
 │   ├── common/guidance.md
@@ -27,6 +31,7 @@ Os nomes são exemplos. O caminho relativo completo identifica o componente. Tod
 ```json
 {
   "version": 2,
+  "agents": ["codex", "cursor", "claude"],
   "projects": [
     { "path": "apps/web" },
     { "path": "services/api" }
@@ -36,9 +41,11 @@ Os nomes são exemplos. O caminho relativo completo identifica o componente. Tod
 
 Os caminhos usam `/`, são relativos à raiz e não admitem segmentos vazios, `.` ou `..`. `harness` e `.git` não podem ser o primeiro segmento. Diretórios symlink no caminho são rejeitados.
 
+`agents` é opcional nos inventários legados. `init` reutiliza a seleção gravada ou pergunta no terminal quando ela ainda não existe. `init --agents codex,cursor` define a seleção explicitamente. O padrão sem terminal é configurar todos os agentes quando o inventário ainda estiver sem seleção. Definir outra seleção preserva os arquivos dos agentes anteriormente configurados.
+
 ## Pontos de entrada
 
-`init` cria, somente quando ausentes:
+`init` prepara os pontos de entrada dos agentes selecionados:
 
 - `AGENTS.md` para Codex;
 - `CLAUDE.md` para Claude;
@@ -46,16 +53,20 @@ Os caminhos usam `/`, são relativos à raiz e não admitem segmentos vazios, `.
 
 Eles instruem o agente a ler `inventory.json`, `common/guidance.md`, os documentos dos componentes afetados e skills correspondentes em `harness/.agents/skills/`. Se um destino já existir, o script o preserva e avisa quando não encontra referência a `harness/`.
 
-`add` cria também `<component-path>/AGENTS.md` como arquivo regular. Seu conteúdo usa caminhos relativos calculados a partir da profundidade do componente e encaminha o Codex diretamente à orientação geral, à documentação específica e às skills. `init` garante esse arquivo para componentes já registrados. Arquivos existentes são preservados e precisam mencionar `harness/` para que `check` seja aprovado.
+Se Codex estiver selecionado, `add` cria também `<component-path>/AGENTS.md` como arquivo regular. Seu conteúdo usa caminhos relativos calculados a partir da profundidade do componente e encaminha o Codex diretamente à orientação geral, à documentação específica e às skills. `init` garante esse arquivo para componentes já registrados. Arquivos existentes são preservados e precisam mencionar a orientação-base para que `check` seja aprovado.
 
 Os pontos de entrada não incorporam nem geram cópias das fontes. Por isso, edições de conteúdo, adições, renomeações e remoções são percebidas diretamente.
+
+## Skills instaladas
+
+O script copia cada pasta de skill com `SKILL.md` de `harness/.agents/skills/` para `.codex/skills/` e `.agents/skills/` para Codex, `.cursor/skills/` para Cursor ou `.claude/skills/` para Claude Code. A cópia inclui referências e demais recursos. O arquivo `.harness-skill-sha256` registra o hash da cópia gerada. Ao reinstalar, o script atualiza uma cópia que ainda corresponde a seu hash e preserva skills editadas ou preexistentes. A lista de agentes determina os destinos atendidos pelo script durante aquela execução.
 
 ## Inicializador
 
 `scripts/harness.mjs` não tem dependências e oferece:
 
-- `init`: valida a raiz Git, cria fontes compartilhadas e pontos de entrada ausentes, inicializa ou migra o inventário e garante os templates registrados;
-- `add <path>`: valida e registra explicitamente um componente existente, criando seus templates e `AGENTS.md` uma vez;
+- `init [--agents <lista>]`: valida a raiz Git, registra os agentes, prepara as skills e os pontos de entrada e garante os templates dos componentes já registrados;
+- `add <path>`: valida e registra explicitamente um componente existente, criando seus templates e, quando Codex estiver selecionado, `AGENTS.md`;
 - `check [path]`: valida fontes, pontos de entrada, componentes e documentação temática.
 
 Não existem `link` ou `sync`. O script não procura `.git` em componentes nem infere diretórios de código.

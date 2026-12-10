@@ -12,7 +12,7 @@ Cada skill deve ocupar `.agents/skills/<nome-da-skill>/SKILL.md`. Use nomes curt
 
 Copie a estrutura base para `harness/` na raiz de um monorepo e execute `node harness/scripts/harness.mjs init`. A raiz, os componentes de código e `harness/` pertencem ao mesmo repositório Git. O inventário v2 mantém caminhos relativos em `projects`; registre componentes com `add <path>`, sem presumir nomes ou quantidade fixa.
 
-Codex, Cursor e Claude recebem pontos de entrada mínimos na raiz e consultam diretamente `harness/common/`, `harness/projects/<path>/` e `harness/.agents/skills/`. Cada componente também mantém um `AGENTS.md` mínimo para preservar o contexto quando Codex é aberto dentro dele. Não crie symlinks nem distribua cópias das orientações. Preserve pontos de entrada existentes e peça integração manual quando eles não encaminharem para o Harness.
+O `init` registra em `agents` quais ferramentas foram selecionadas e prepara seus pontos de entrada na raiz. As ferramentas consultam diretamente `harness/common/` e `harness/projects/<path>/`. A fonte das skills fica em `harness/.agents/skills/`; o instalador distribui cópias nas pastas de skills dos agentes selecionados. Quando Codex é selecionado, cada componente também recebe um `AGENTS.md` mínimo. Preserve pontos de entrada existentes e indique integração manual quando eles precisarem encaminhar para o Harness.
 
 O comando esperado é “Configure o harness para este workspace”. O agente pode criar e editar orientações e usar skills de bootstrap para componentes novos. O inicializador Node.js não tem dependências e funciona em Windows e Linux. Consulte `docs/specs/workspace-harness/` para o contrato.
 
