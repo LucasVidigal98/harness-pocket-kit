@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes deste projeto serão documentadas aqui. As versões seguem [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## 1.0.1 - não publicada
+
+### Corrigido
+
+- Instalações novas e inventários vazios passam a registrar componentes Node.js, Maven e Gradle diretamente sob a raiz Git e a gerar os guias de cada componente.
+- Apontadores obsoletos de `AGENTS.md` para guias removidos do Harness são substituídos pelos pontos de entrada atuais do Codex.
+
 ## 1.0.0 - não publicada
 
 ### Adicionado

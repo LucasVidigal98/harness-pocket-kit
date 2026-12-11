@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,7 @@ const codexMcpConfigPath = path.join(harnessDir, 'base', 'mcp', 'codex-config.to
 const cursorMcpConfigPath = path.join(harnessDir, 'base', 'mcp', 'cursor-config.json');
 const sourceSkillsDir = path.join(harnessDir, '.agents', 'skills');
 const skillMarker = '.harness-skill-sha256';
+const projectManifests = ['package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts'];
 
 const localGuidance = `Registre aqui somente convenções e decisões compartilhadas específicas deste workspace.
 As orientações locais complementam \`harness/base/guidance.md\` e prevalecem sobre a base quando houver conflito explícito.`;
@@ -272,15 +273,25 @@ function legacyEntryPointContent(content) {
     .replace(/(`[^`]*inventory\.json`), (`[^`]*base\/guidance\.md`) e (`[^`]*common\/guidance\.md`)/, '$1 e $3');
 }
 
-async function writeEntryPointIfMissing(filePath, content, beforeWrite) {
+async function writeEntryPointIfMissing(filePath, content, beforeWrite, legacyTarget) {
   await ensureRealDirectory(monorepoDir, path.dirname(filePath), 'monorepo', beforeWrite);
-  if (await exists(filePath)) {
-    const stat = await lstat(filePath);
-    if (!stat.isFile() || stat.isSymbolicLink()) {
+  const stat = await statOrNull(filePath);
+  if (stat) {
+    const current = stat.isFile() ? await readFile(filePath, 'utf8') : null;
+    if (legacyTarget) {
+      const pointer = stat.isSymbolicLink() ? (await readlink(filePath)).split(path.sep).join('/') : current?.trim();
+      if (pointer === legacyTarget && !(await exists(path.resolve(path.dirname(filePath), legacyTarget)))) {
+        await beforeWrite?.(filePath);
+        await unlink(filePath);
+        await writeFile(filePath, content, { flag: 'wx' });
+        console.log(`Ponto de entrada legado substituído: ${filePath}`);
+        return true;
+      }
+    }
+    if (current === null) {
       console.warn(`Atenção: ponto de entrada ocupado e preservado: ${filePath}`);
       return false;
     }
-    const current = await readFile(filePath, 'utf8');
     if (current === legacyEntryPointContent(content)) {
       await beforeWrite?.(filePath);
       await writeFile(filePath, content);
@@ -361,6 +372,22 @@ async function assertSafeProject(projectPath) {
   }
 }
 
+async function discoverProjects() {
+  const projects = [];
+  const entries = await readdir(monorepoDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.') || ['harness', 'node_modules'].includes(entry.name)) continue;
+    const directory = projectCodeDir(entry.name);
+    if (await exists(path.join(directory, '.git'))) continue;
+    for (const manifest of projectManifests) {
+      if (!(await statOrNull(path.join(directory, manifest)))?.isFile()) continue;
+      projects.push({ path: entry.name });
+      break;
+    }
+  }
+  return projects.sort((left, right) => left.path.localeCompare(right.path));
+}
+
 async function scaffoldProject(projectPath) {
   const base = projectGuidanceDir(projectPath);
   const marker = path.join(base, '.guidance-initialized');
@@ -374,7 +401,9 @@ async function scaffoldProject(projectPath) {
 
 async function ensureComponentEntryPoint(projectPath, beforeWrite) {
   await assertSafeProject(projectPath);
-  return writeEntryPointIfMissing(path.join(projectCodeDir(projectPath), 'AGENTS.md'), componentEntryPoint(projectPath), beforeWrite);
+  const codeDir = projectCodeDir(projectPath);
+  const legacyTarget = path.relative(codeDir, path.join(projectGuidanceDir(projectPath), 'codex', 'AGENTS.md')).split(path.sep).join('/');
+  return writeEntryPointIfMissing(path.join(codeDir, 'AGENTS.md'), componentEntryPoint(projectPath), beforeWrite, legacyTarget);
 }
 
 async function ensureSharedSources(agents, beforeWrite) {
@@ -396,6 +425,9 @@ export async function init({ agents: requested, prompt = true, beforeWrite } = {
   const agents = requested ? validateAgents(requested) : await selectAgents(undefined, inventory.agents ?? (prompt ? undefined : allAgents));
   const selectionChanged = JSON.stringify(inventory.agents) !== JSON.stringify(agents);
   inventory.agents = agents;
+  const discovered = inventory.projects.length === 0 ? await discoverProjects() : [];
+  validateProjects(discovered);
+  inventory.projects.push(...discovered);
   await ensureSharedSources(agents, beforeWrite);
   for (const project of inventory.projects) {
     await scaffoldProject(project.path);
@@ -406,10 +438,10 @@ export async function init({ agents: requested, prompt = true, beforeWrite } = {
       console.warn(`Atenção: não foi possível preparar ${project.path}/AGENTS.md: ${error.message}`);
     }
   }
-  if (!existed || migrated || selectionChanged) await saveInventory(inventory);
-  if (!existed) console.log('Inventário criado sem componentes. Use "add <caminho-relativo>" para registrá-los.');
-  else if (migrated) console.log('Inventário migrado da versão 1 para a versão 2. Ferramentas agora são configuradas na raiz do monorepo.');
-  else if (!selectionChanged) console.log('Inventário existente preservado.');
+  if (!existed || migrated || selectionChanged || discovered.length) await saveInventory(inventory);
+  if (migrated) console.log('Inventário migrado da versão 1 para a versão 2. Ferramentas agora são configuradas na raiz do monorepo.');
+  if (discovered.length) console.log(`Componentes detectados e registrados: ${discovered.map((project) => project.path).join(', ')}.`);
+  if (!inventory.projects.length) console.log('Inventário sem componentes. Use "add <caminho-relativo>" para registrá-los.');
   console.log(`Agentes do Harness: ${agents.join(', ')}.`);
   console.log(`Inventário: ${inventoryPath}`);
 }
@@ -444,7 +476,8 @@ async function checkEntryPoint(filePath, workspaceDir = monorepoDir) {
 }
 
 export async function check(inputPath) {
-  const { inventory, migrated } = await loadInventory();
+  const { inventory, existed, migrated } = await loadInventory();
+  if (!existed) throw new Error('Inventário ausente. Execute "init" antes da validação.');
   if (migrated) throw new Error('Execute "init" para migrar o inventário para a versão 2 antes da validação.');
   const selected = inputPath ? [relativeProjectPath(inputPath)] : inventory.projects.map((project) => project.path);
   const failures = [];

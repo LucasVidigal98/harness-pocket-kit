@@ -43,6 +43,8 @@ Os caminhos usam `/`, são relativos à raiz e não admitem segmentos vazios, `.
 
 `agents` é opcional nos inventários legados. `init` reutiliza a seleção gravada ou pergunta no terminal quando ela ainda não existe. `init --agents codex,cursor` define a seleção explicitamente. O padrão sem terminal é configurar todos os agentes quando o inventário ainda estiver sem seleção. Definir outra seleção preserva os arquivos dos agentes anteriormente configurados.
 
+Com `projects` vazio, `init` procura arquivos regulares `package.json`, `pom.xml`, `build.gradle` e `build.gradle.kts` em diretórios no primeiro nível. Diretórios ocultos, symlinks, `harness`, `node_modules` e raízes Git separadas ficam fora da busca. `add` atende componentes aninhados, de outras stacks ou adicionados mais tarde.
+
 ## Pontos de entrada
 
 `init` prepara os pontos de entrada dos agentes selecionados:
@@ -65,15 +67,15 @@ O script copia cada pasta de skill com `SKILL.md` de `harness/.agents/skills/` p
 
 `scripts/harness.mjs` não tem dependências e oferece:
 
-- `init [--agents <lista>]`: valida a raiz Git, registra os agentes, prepara as skills e os pontos de entrada e garante os templates dos componentes já registrados;
+- `init [--agents <lista>]`: valida a raiz Git, registra os agentes, prepara skills e pontos de entrada e garante os templates dos componentes do inventário ou detectados na inicialização;
 - `add <path>`: valida e registra explicitamente um componente existente, criando seus templates e, quando Codex estiver selecionado, `AGENTS.md`;
 - `check [path]`: valida fontes, pontos de entrada, componentes e documentação temática.
 
-Não existem `link` ou `sync`. O script não procura `.git` em componentes nem infere diretórios de código.
+Os agentes consultam a documentação diretamente em `harness/` após a inicialização.
 
 ## Migração da versão 1
 
-`init` converte cada item de `repositories` em `{ "path": ... }` dentro de `projects` e descarta o campo `tool`. Fontes específicas por ferramenta, arquivos gerados e symlinks existentes não são apagados. Eles ficam disponíveis para revisão e remoção manual após a migração.
+`init` converte cada item de `repositories` em `{ "path": ... }` dentro de `projects` e descarta o campo `tool`. Fontes específicas por ferramenta ficam disponíveis para revisão posterior. Com Codex selecionado, `init` e `add` substituem o apontador legado de um componente se ele indicar exatamente seu antigo `codex/AGENTS.md` e o destino estiver ausente. Isso cobre tanto symlinks quanto apontadores em texto de checkouts com `core.symlinks=false`.
 
 ## Documentação viva
 

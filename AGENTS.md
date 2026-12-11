@@ -10,7 +10,7 @@ Cada skill deve ocupar `.agents/skills/<nome-da-skill>/SKILL.md`. Use nomes curt
 
 ## Uso em outros projetos
 
-Copie a estrutura base para `harness/` na raiz de um monorepo e execute `node harness/scripts/harness.mjs init`. A raiz, os componentes de código e `harness/` pertencem ao mesmo repositório Git. O inventário v2 mantém caminhos relativos em `projects`; registre componentes com `add <path>`, sem presumir nomes ou quantidade fixa.
+Copie a estrutura base para `harness/` na raiz de um monorepo e execute `node harness/scripts/harness.mjs init`. A raiz, os componentes de código e `harness/` pertencem ao mesmo repositório Git. Com o inventário vazio, `init` registra componentes no primeiro nível com manifesto Node.js, Maven ou Gradle. Use `add <path>` para os demais componentes. O inventário v2 mantém caminhos relativos completos em `projects`.
 
 O `init` registra em `agents` quais ferramentas foram selecionadas e prepara seus pontos de entrada na raiz. As ferramentas consultam diretamente `harness/common/` e `harness/projects/<path>/`. A fonte das skills fica em `harness/.agents/skills/`; o instalador distribui cópias nas pastas de skills dos agentes selecionados. Quando Codex é selecionado, cada componente também recebe um `AGENTS.md` mínimo. Preserve pontos de entrada existentes e indique integração manual quando eles precisarem encaminhar para o Harness.
 

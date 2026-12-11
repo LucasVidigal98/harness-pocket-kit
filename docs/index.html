@@ -58,8 +58,8 @@
           <div class="terminal-body">
             <p>1. No repositório do kit, gere o pacote.</p>
             <div class="command"><pre><code>npm pack</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando npm pack">Copiar</button></div>
-            <p>2. Copie o <code>.tgz</code> gerado para a raiz Git do seu projeto. O exemplo usa a versão 1.0.0.</p>
-            <div class="command"><pre><code>npm exec --yes --package=./harness-pocket-kit-1.0.0.tgz -- harness-pocket-kit install</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando de instalação local">Copiar</button></div>
+            <p>2. Copie o <code>.tgz</code> gerado para a raiz Git do seu projeto. O exemplo usa a versão 1.0.1.</p>
+            <div class="command"><pre><code>npm exec --yes --package=./harness-pocket-kit-1.0.1.tgz -- harness-pocket-kit install</code></pre><button type="button" class="copy" data-copy hidden aria-label="Copiar comando de instalação local">Copiar</button></div>
           </div>
         </div>
         <p class="follow-up">Escolha Codex, Cursor e/ou Claude Code quando o instalador perguntar. Para automatizar a escolha, use <code>install --agents codex,cursor</code>. Depois, peça ao agente <q>Configure o harness para este workspace.</q></p>
@@ -80,7 +80,7 @@
           <p class="section-label">Visão geral</p>
           <h2 id="sobre-titulo">Um lugar para orientar o workspace</h2>
           <p>O Harness Pocket Kit reúne skills e orientações para projetos pessoais e equipes pequenas. Ele mantém o contexto de Codex, Cursor e Claude em uma pasta compartilhada no monorepo, para que as orientações acompanhem mudanças de arquitetura, regras de negócio e decisões do projeto.</p>
-          <p>Registre explicitamente cada componente de código. Por exemplo, execute <code>node harness/scripts/harness.mjs add apps/web</code> na raiz Git para registrar <code>apps/web</code>. Use <code>node harness/scripts/harness.mjs check</code> para validar a estrutura.</p>
+          <p>Com o inventário vazio, o instalador registra componentes Node.js, Maven e Gradle no primeiro nível da raiz Git e gera os guias. Para registrar um componente aninhado como <code>apps/web</code>, execute <code>node harness/scripts/harness.mjs add apps/web</code>. Use <code>node harness/scripts/harness.mjs check</code> para validar a estrutura.</p>
           <a class="text-link" href="https://github.com/LucasVidigal98/harness-pocket-kit/blob/main/docs/specs/workspace-harness/spec.md">Ler a especificação do workspace</a>
         </div>
         <div class="workspace-layout">

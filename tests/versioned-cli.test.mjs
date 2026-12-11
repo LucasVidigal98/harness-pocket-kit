@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { testing } from '../lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(root, 'bin', 'harness-pocket-kit.mjs');
+const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 
 async function fixture(t) {
   const workspace = await mkdtemp(path.join(tmpdir(), 'versioned-harness-'));
@@ -29,10 +30,19 @@ test('SemVer comparison and update plan are deterministic', () => {
 
 test('install creates a managed Harness while preserving local ownership boundaries', async (t) => {
   const { workspace, run } = await fixture(t);
+  for (const [component, manifest] of [['backend', 'build.gradle'], ['frontend', 'package.json']]) {
+    await mkdir(path.join(workspace, component));
+    await writeFile(path.join(workspace, component, manifest), '');
+  }
   run('install');
   const installed = JSON.parse(await readFile(path.join(workspace, 'harness', '.harness-kit', 'installed.json'), 'utf8'));
-  assert.equal(installed.packageVersion, '1.0.0');
-  assert.equal(JSON.parse(await readFile(path.join(workspace, 'harness', 'inventory.json'), 'utf8')).version, 2);
+  assert.equal(installed.packageVersion, version);
+  const inventory = JSON.parse(await readFile(path.join(workspace, 'harness', 'inventory.json'), 'utf8'));
+  assert.equal(inventory.version, 2);
+  assert.deepEqual(inventory.projects, [{ path: 'backend' }, { path: 'frontend' }]);
+  for (const component of ['backend', 'frontend']) {
+    assert.match(await readFile(path.join(workspace, 'harness', 'projects', component, 'decisions.md'), 'utf8'), /Decisões do projeto/);
+  }
   assert.match(await readFile(path.join(workspace, 'AGENTS.md'), 'utf8'), /base\/guidance\.md/);
   await writeFile(path.join(workspace, 'harness', 'common', 'local.md'), '# local\n');
   run('update', '--dry-run');
@@ -133,10 +143,19 @@ test('failed post-update validation restores the installed manifest', async (t) 
   await writeFile(installedPath, `${JSON.stringify(installed, null, 2)}\n`);
   const setup = spawnSync(process.execPath, [path.join(harness, 'scripts', 'harness.mjs'), 'init'], { cwd: workspace, encoding: 'utf8' });
   assert.equal(setup.status, 0, setup.stderr);
+  const legacyAgent = path.join(workspace, 'backend', 'AGENTS.md');
+  const legacyTarget = '../harness/projects/backend/codex/AGENTS.md';
+  await mkdir(path.dirname(legacyAgent));
+  await writeFile(path.join(workspace, 'backend', 'build.gradle'), '');
+  if (process.platform === 'win32') await writeFile(legacyAgent, legacyTarget);
+  else await symlink(legacyTarget, legacyAgent);
   await writeFile(path.join(workspace, 'AGENTS.md'), '# personalizado sem encaminhamento\n');
   const result = execute('update', '--allow-major');
   assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /Ponto de entrada legado substituído/);
   assert.match(result.stderr, /Validação encontrou problemas/);
+  assert.equal(process.platform === 'win32' ? await readFile(legacyAgent, 'utf8') : await readlink(legacyAgent), legacyTarget);
+  assert.deepEqual(JSON.parse(await readFile(path.join(harness, 'inventory.json'))).projects, []);
   assert.equal(JSON.parse(await readFile(installedPath, 'utf8')).packageVersion, '0.9.0');
   assert.equal(await readFile(path.join(harness, skillPath), 'utf8'), originalSkill);
   assert.equal(await readFile(path.join(workspace, '.codex/skills/angular-frontend-bootstrap/SKILL.md'), 'utf8'), originalSkill);
@@ -152,5 +171,5 @@ test('adopt classifies an intact legacy copy and preserves local content', async
   await writeFile(path.join(harness, 'common', 'guidance.md'), '# decisão local\n');
   run('adopt');
   assert.equal(await readFile(path.join(harness, 'common', 'guidance.md'), 'utf8'), '# decisão local\n');
-  assert.equal(JSON.parse(await readFile(path.join(harness, '.harness-kit', 'installed.json'), 'utf8')).packageVersion, '1.0.0');
+  assert.equal(JSON.parse(await readFile(path.join(harness, '.harness-kit', 'installed.json'), 'utf8')).packageVersion, version);
 });

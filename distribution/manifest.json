@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "packageName": "harness-pocket-kit",
-  "packageVersion": "1.0.0",
+  "packageVersion": "1.0.1",
   "files": [
     {
       "path": ".agents/skills/angular-frontend-bootstrap/SKILL.md",
@@ -13,7 +13,7 @@
     },
     {
       "path": ".agents/skills/configure-workspace-harness/SKILL.md",
-      "sha256": "08d9ea35590354feed86c1f7e9441daefa96341a735283099937611d4a6e92cc"
+      "sha256": "3db5225bf637006795236dc0438236fc8580eaf3f99b650a1df3ba3b0a3c2a46"
     },
     {
       "path": ".agents/skills/configure-workspace-harness/references/project-guidance.md",
@@ -69,7 +69,7 @@
     },
     {
       "path": "scripts/harness.mjs",
-      "sha256": "1bcd4db80d5407a49cd9cb901d383760088c9987316b152011b67cb663ed4f1c"
+      "sha256": "00715066b9a97266be1d287a9d5a21d1e0944d119b84052fd277792188f9b302"
     }
   ]
 }

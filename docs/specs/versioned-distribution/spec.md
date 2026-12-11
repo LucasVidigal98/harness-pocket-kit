@@ -27,7 +27,7 @@ Uma skill oficial não deve ser editada como forma normal de customização. O u
 
 1. A pessoa executa `npx harness-pocket-kit@latest install` na raiz de um repositório Git.
 2. A CLI instala os arquivos gerenciados em `harness/`, registra a versão e executa a inicialização existente.
-3. A pessoa registra os componentes do workspace com os comandos já suportados pelo `harness.mjs`.
+3. O inicializador registra os componentes detectados e cria seus guias. A pessoa pode registrar os demais com `add <caminho-relativo>`.
 
 Também é possível selecionar uma versão específica substituindo `latest` por uma versão SemVer.
 

@@ -54,6 +54,29 @@ test('init creates a version 2 inventory and root entry points without discoveri
   }
 });
 
+test('init repairs an empty inventory and replaces obsolete component pointers', async (t) => {
+  const { monorepo, harness, run } = await fixture(t);
+  const inventoryPath = path.join(harness, 'inventory.json');
+  await writeFile(inventoryPath, JSON.stringify({ version: 2, agents: ['codex'], projects: [] }));
+  for (const [component, manifest] of [['backend', 'build.gradle'], ['frontend', 'package.json']]) {
+    await mkdir(path.join(monorepo, component));
+    await writeFile(path.join(monorepo, component, manifest), '');
+    await writeFile(path.join(monorepo, component, 'AGENTS.md'), `../harness/projects/${component}/codex/AGENTS.md`);
+  }
+  run('init');
+  assert.deepEqual(JSON.parse(await readFile(inventoryPath)).projects, [{ path: 'backend' }, { path: 'frontend' }]);
+  for (const component of ['backend', 'frontend']) {
+    const entries = await readdir(path.join(harness, 'projects', component));
+    assert.deepEqual(entries.filter((name) => name.endsWith('.md')).sort(), filenames);
+    assert.match(await readFile(path.join(monorepo, component, 'AGENTS.md'), 'utf8'), /\.\.\/harness\/base\/guidance\.md/);
+  }
+  await mkdir(path.join(monorepo, 'new-app'));
+  await writeFile(path.join(monorepo, 'new-app', 'package.json'), '{}');
+  run('init');
+  assert.deepEqual(JSON.parse(await readFile(inventoryPath)).projects, [{ path: 'backend' }, { path: 'frontend' }]);
+  run('check');
+});
+
 test('init records the selected agents and add and check reuse that selection', async (t) => {
   const { monorepo, harness, execute, run } = await fixture(t);
   const invalid = execute('init', '--agents', 'cursor,unknown');

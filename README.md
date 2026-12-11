@@ -12,7 +12,7 @@ Use uma única raiz Git para o sistema inteiro. Na raiz desse repositório, inst
 npx harness-pocket-kit@latest install
 ```
 
-Também é possível fixar uma versão, por exemplo `npx harness-pocket-kit@1.0.0 install`. No terminal, o instalador pergunta quais agentes configurar. Informe `codex`, `cursor` e/ou `claude`, separados por vírgulas. Enter seleciona todos. Em execução sem terminal, o padrão também é instalar para todos. Para escolher explicitamente, use `npx harness-pocket-kit@latest install --agents codex,cursor`.
+Também é possível fixar uma versão, por exemplo `npx harness-pocket-kit@1.0.1 install`. No terminal, o instalador pergunta quais agentes configurar. Informe `codex`, `cursor` e/ou `claude`, separados por vírgulas. Enter seleciona todos. Em execução sem terminal, o padrão também é instalar para todos. Para escolher explicitamente, use `npx harness-pocket-kit@latest install --agents codex,cursor`.
 
 O comando instala os arquivos oficiais em `harness/`, registra a versão em `harness/.harness-kit/installed.json` e guarda a seleção em `harness/inventory.json`. Ele prepara os pontos de entrada e as skills correspondentes na raiz Git.
 
@@ -27,7 +27,7 @@ As cópias incluem as referências e demais arquivos de cada skill. O inicializa
 Instalações feitas por cópia antes da versão 1.0.0 podem ser adotadas uma única vez:
 
 ```sh
-npx harness-pocket-kit@1.0.0 adopt
+npx harness-pocket-kit@1.0.1 adopt
 ```
 
 O fluxo interrompe sem escrever quando um arquivo que passará a ser oficial não puder ser classificado com segurança.
@@ -49,7 +49,7 @@ Antes de atualizar, a CLI compara cada arquivo oficial com o hash instalado. Se 
 
 A orientação oficial atualizável fica em `harness/base/guidance.md`. Decisões do workspace pertencem a `harness/common/`; documentos de componentes pertencem a `harness/projects/`. Skills não enumeradas pelo manifesto também são locais e permanecem intactas.
 
-Registre explicitamente cada componente de código, sem presumir nomes ou profundidade:
+Quando o inventário está vazio, `install`, `update` e `init` detectam componentes no primeiro nível com `package.json`, `pom.xml`, `build.gradle` ou `build.gradle.kts`, registram seus caminhos e geram os guias. Use `add` para componentes aninhados, sem manifesto ou que entrarem depois da configuração inicial.
 
 ```sh
 node harness/scripts/harness.mjs add apps/web
@@ -76,7 +76,7 @@ O marcador `.guidance-initialized` evita recriar documentos removidos. Adições
 node harness/scripts/harness.mjs check
 ```
 
-Inventários da versão 1 são migrados por `init` para `version: 2`; fontes e links legados são preservados para revisão manual.
+`init` migra inventários da versão 1 para `version: 2`. Com Codex selecionado, o inicializador substitui os antigos apontadores de componentes para `codex/AGENTS.md` cujo destino tenha sido removido.
 
 Consulte [a especificação funcional](docs/specs/workspace-harness/spec.md) e [a especificação técnica](docs/specs/workspace-harness/spec-tecnica.md).
 
